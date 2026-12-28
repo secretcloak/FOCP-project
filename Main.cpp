@@ -1,7 +1,12 @@
 #include <SFML/Graphics.hpp>
 #include <SFML/Audio.hpp>
-#include <iostream>
+#include <cstdlib>
 #include <ctime>
+#include <iostream>
+#include <string>
+
+const int startLives = 3;
+const int scoreThreshold = 1000;
 
 struct Bullet {
     int x;
@@ -31,21 +36,19 @@ static void deleteEnemy(Enemy* enemies, int position, int& length) {
     length--;
 }
 
-static void resetgame(double& enemySpeedScale, int& level, int& score, int&bulletCount, int& currentEnemiesCount) {
+static void resetgame(double& enemySpeedScale, int& level, int& score, int& lives, int& nextlevelscore,
+                      int& bulletCount, int& currentEnemiesCount) {
     enemySpeedScale = 1.0;
     level = 1;
     score = 0;
+    lives = startLives;
+    nextlevelscore = scoreThreshold;
     bulletCount = 0;
     currentEnemiesCount = 0;
 }
 
-static void displayMessage(sf::RenderWindow& window, const std::string& message) {
-     sf::Font font;
-     if (!font.loadFromFile("Assets/bake_soda/Bake Soda.otf")) {
-         std::cerr << "Error loading font! \n";
-         return;
-     }
-
+// Shows a message until the player presses P (play again) or closes the game
+static void displayMessage(sf::RenderWindow& window, const sf::Font& font, const std::string& message) {
      sf::Text Text;
      Text.setFont(font);
      Text.setString(message);
@@ -58,18 +61,15 @@ static void displayMessage(sf::RenderWindow& window, const std::string& message)
      window.draw(Text);
      window.display();
 
-     while (true) {
-         sf::Event event;
-         while (window.pollEvent(event)) {
-             if (event.type == sf::Event::KeyPressed) {
-                 if (event.key.code == sf::Keyboard::Escape) {
-                     window.close();
-                     return;
-                 }
-                 if (event.key.code == sf::Keyboard::P) {
-                     return;
-                 }
-             }
+     sf::Event event;
+     while (window.waitEvent(event)) {
+         if (event.type == sf::Event::Closed ||
+             (event.type == sf::Event::KeyPressed && event.key.code == sf::Keyboard::Escape)) {
+             window.close();
+             return;
+         }
+         if (event.type == sf::Event::KeyPressed && event.key.code == sf::Keyboard::P) {
+             return;
          }
      }
  }
@@ -83,10 +83,8 @@ int main() {
     const int     bulletSize = 5;
     const int     bulletSpeed = 10;
     const int     maxBullets = 40;
-    const int     scoreThreshold = 1000;
     const int     maxEnemies = 50;
     const int     hitScore = 10;
-    const int     deathScore = 0;
     const int     missScore = -10;
     const double  maxEnemySpeedScale = 3.5f;
     double        enemySpeedScale = 0.5f;
@@ -95,7 +93,7 @@ int main() {
     int playerY = screenHeight - playerSize - 40;
     int level   = 1;
     int score   = 0;
-    int lives   = 3;
+    int lives   = startLives;
    
     //Array that stores bullets
     Bullet bullets[maxBullets]{};
@@ -106,7 +104,15 @@ int main() {
     int currentEnemiesCount = 0;
 
      sf::RenderWindow window(sf::VideoMode(screenWidth, screenHeight), "Space Shooter Clone", sf::Style::Default);
-     window.setVerticalSyncEnabled(true);
+     // Movement is per frame, so a fixed frame rate keeps the speed the same on every screen
+     window.setFramerateLimit(60);
+     std::srand(static_cast<unsigned>(std::time(nullptr)));
+
+     sf::Font font;
+     if (!font.loadFromFile("Assets/Bake Soda.otf")) {
+         std::cerr << "Error loading font!\n";
+         return -1;
+     }
 
      //Draw Player Texture
      sf::Texture playerTexture;
@@ -149,7 +155,7 @@ int main() {
 
      //Create sound for game completion
      sf::SoundBuffer congratsbuffer;
-     if (!congratsbuffer.loadFromFile("Assets/New Slaves (mp3cut.net).wav")) {
+     if (!congratsbuffer.loadFromFile("Assets/victory.wav")) {
          std::cerr << "Error loading Game completion Sound!\n";
          return -1;
      }
@@ -159,18 +165,19 @@ int main() {
     while (window.isOpen()) {
         sf::Event event;
         while (window.pollEvent(event)) {
-            if (event.type == sf::Event::Closed)
+            if (event.type == sf::Event::Closed ||
+                (event.type == sf::Event::KeyPressed && event.key.code == sf::Keyboard::Escape))
                 window.close();
         }
         window.clear(sf::Color::Black);
 
+        // Draw the background first so that it does not cover the ship and the text
+        sf::Sprite backgroundSprite(backgroundTexture);
+        backgroundSprite.setPosition(0, 0);
+        window.draw(backgroundSprite);
+
         // Draw Score
         if (score < 0) score = 0;
-        sf::Font font;
-        if (!font.loadFromFile("Assets/bake_soda/Bake Soda.otf")) {
-            std::cerr << "Error loading font!\n";
-            return -1;
-        }
         sf::Text scoreText;
         scoreText.setFont(font);
         scoreText.setString("Score: " + std::to_string(score));
@@ -188,15 +195,19 @@ int main() {
         levelText.setPosition(700, 20);
         window.draw(levelText);
 
+        //Draw lives
+        sf::Text livesText;
+        livesText.setFont(font);
+        livesText.setString("Lives: " + std::to_string(lives));
+        livesText.setCharacterSize(20);
+        livesText.setFillColor(sf::Color::Green);
+        livesText.setPosition(360, 20);
+        window.draw(livesText);
+
         // Draw Player
         sf::Sprite playerSprite(playerTexture);
         playerSprite.setPosition(playerX, playerY);
         window.draw(playerSprite);
-
-        //Draw Background
-        sf::Sprite backgroundSprite(backgroundTexture);
-        backgroundSprite.setPosition(0, 0);
-        window.draw(backgroundSprite);
 
         //Draw Enemy
         sf::Sprite enemySprite(enemyTexture);
@@ -240,8 +251,8 @@ int main() {
         // Check win condition
         if (level>10) {
             congratssound.play();
-            displayMessage(window, "Congratulations!!! \n You Won! \n Press ESC to close and P to play again.");
-            resetgame(enemySpeedScale, level, score, bulletCount, currentEnemiesCount);
+            displayMessage(window, font, "Congratulations!!! \n You Won! \n Press ESC to close and P to play again.");
+            resetgame(enemySpeedScale, level, score, lives, nextlevelscore, bulletCount, currentEnemiesCount);
             continue;
         }
 
@@ -253,13 +264,17 @@ int main() {
             enemies[i].y += enemies[i].ySpeed * enemySpeedScale;
 
             // Enemies bounce off screen edges
-            if (enemies[i].x <= 0 || enemies[i].x >= screenWidth - enemySize) {
-                enemies[i].xSpeed *= -1;
+            if (enemies[i].x <= 0) {
+                enemies[i].xSpeed = std::abs(enemies[i].xSpeed);
+            }
+            else if (enemies[i].x >= screenWidth - enemySize) {
+                enemies[i].xSpeed = -std::abs(enemies[i].xSpeed);
             }
 
             // Check if enemy moves out of screen bounds (bottom)
             if (enemies[i].y >= screenHeight) {
                 deleteEnemy(enemies, i, currentEnemiesCount);
+                i--; // the next enemy has moved into this slot
                 score += missScore;
                 continue;
             }
@@ -271,12 +286,14 @@ int main() {
             //Collision detection with player
             if (sf::IntRect(playerX, playerY, playerSize, playerSize).intersects(
                 sf::IntRect(enemies[i].x, enemies[i].y, enemySize, enemySize))) {
+                // Remove the enemy, so that one collision costs exactly one life
+                deleteEnemy(enemies, i, currentEnemiesCount);
                 lives--;
                 if (lives <= 0) {
                     gameoversound.play();
-                    displayMessage(window, "Oops!!! \n Game Over! \n Collision Detected! \n Press ESC to close or P to play again.");
+                    displayMessage(window, font, "Oops!!! \n Game Over! \n Collision Detected! \n Press ESC to close or P to play again.");
+                    resetgame(enemySpeedScale, level, score, lives, nextlevelscore, bulletCount, currentEnemiesCount);
                 }
-                
                 break;
             }
         }
@@ -286,6 +303,7 @@ int main() {
 
             if (bullets[i].y < 0) {
                 deleteBullet(bullets, i, bulletCount);
+                i--;
             }
             else {
                 sf::CircleShape bulletShape(4);
@@ -301,6 +319,8 @@ int main() {
                         deleteBullet(bullets, i, bulletCount);
                         explosionsound.play();
                         score += hitScore;
+                        i--;   // the next bullet has moved into this slot
+                        break; // one bullet destroys one enemy
                     }
                 }
             }
