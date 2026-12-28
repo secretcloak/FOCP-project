@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y libsfml-dev xvfb
+      - run: cmake -S . -B build
+      - run: cmake --build build
+      # The game must still be running after 5 seconds: it exits early when an asset is missing
+      - name: Start the game
+        run: |
+          status=0
+          timeout 5 xvfb-run -a ./build/space_shooter || status=$?
+          test "$status" -eq 124
