@@ -1,5 +1,8 @@
-# Project Title 
-- Space Shooter Clone
+# Space Shooter Clone
+
+[![CI](https://github.com/secretcloak/FOCP-project/actions/workflows/ci.yml/badge.svg)](https://github.com/secretcloak/FOCP-project/actions/workflows/ci.yml)
+
+A 2D space shooter in C++ with SFML: ten levels, three lives, sound and a score to beat.
 
 ![Gameplay](docs/gameplay.png)
 
@@ -58,8 +61,8 @@
 5. **Game Logic**:
    - **Level Progression**: Score thresholds determine level-ups.
    - **Score Management**: Incremented or decremented based on player actions.
-   - **Reset Functionality**: Resets all variables (score, level, bullets, enemies) to their initial state once       
-   -                          the player presses P after Game over or Win. 
+   - **Reset Functionality**: Resets all variables (score, level, bullets, enemies) to their initial state once the player presses `P` after a game over or a win.
+
 6. **Graphics**:
    - Player, enemies, and background are rendered using SFML textures.
    - Text is used to display the score and level.
